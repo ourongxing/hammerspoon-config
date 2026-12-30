@@ -20,13 +20,10 @@
 
 ### 隔离名单
 
-多于两块屏幕时，可以把额外屏幕放进隔离名单：
+多于两块屏幕时，可以在配置根目录的 `local.lua` 中按屏幕名称或 ID 排除额外屏幕。默认名单为空。
 
 ```lua
-V.UnifiedDisplayIsolatedScreens = {
-  "Sidecar Display (AirPlay)",
-  -- 也可以填 screen id，比如 25
-}
+V.UnifiedDisplayIsolatedScreens = { "示例显示器", 25 }
 ```
 
 名单规则：

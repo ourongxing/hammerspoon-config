@@ -1,30 +1,37 @@
-W = require("modules.window")
--- 通过 Karabiner-Elements 来调用，那边可以用 Caps 键
--- open -g "hammerspoon://restart?app=com.electron.lark"
-hs.urlevent.bind("restart", function(eventName, params)
-  local appId = params["app"]
-  W.restartApp(appId)
+local W = require("modules.window")
+
+hs.urlevent.bind("restart", function(_, params)
+  W.restartApp(params.app)
 end)
 
--- open -g "hammerspoon://switch?app=com.electron.lark"
-hs.urlevent.bind("switch", function(eventName, params)
-  local appId = params["app"]
-  W.switchApp(appId)
+hs.urlevent.bind("switch", function(_, params)
+  W.switchApp(params.app)
 end)
 
--- 重载配置
-hs.urlevent.bind("reload", function(eventName, params)
-  -- 这是异步的
-  hs.reload()
-  -- 包括 karabiner 的配置
-  hs.execute("cd /Volumes/Extra/Development/karabiner-config/ && /Users/ourongxing/.asdf/shims/npm run build")
-end)
-
--- 始终使用 Chrome 打开本地链接
-hs.urlevent.httpCallback = function(scheme, host, params, fullURL)
-  if scheme == "file" then
-    hs.execute("open -a 'Google Chrome' " .. fullURL)
+-- Caps + R 触发。等构建结束再重载 Lua，避免中断正在运行的任务。
+local reloadTask
+hs.urlevent.bind("reload", function()
+  if reloadTask then return end
+  if not V.KarabinerDir or V.KarabinerDir == "" then
+    hs.reload()
     return
   end
-  require("modules.search").openURL(fullURL, host)
-end
+
+  local task = hs.task.new("/bin/sh", function(code, _, err)
+    reloadTask = nil
+    if code ~= 0 then
+      print("Karabiner build failed: " .. err)
+    end
+    hs.reload()
+  end, { "-c", [[
+    cd "$1" || exit 1
+    export PATH="$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+    exec bun run build
+  ]], "karabiner-build", V.KarabinerDir })
+
+  reloadTask = task and task:start()
+  if not reloadTask then
+    print("Could not start the Karabiner build")
+    hs.reload()
+  end
+end)
